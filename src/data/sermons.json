@@ -1,9 +1,23 @@
 {
 	"feed": "https://anchor.fm/s/115652ca8/podcast/rss",
-	"total": 310,
+	"total": 312,
 	"oldest": "2020-03-18",
-	"newest": "2026-11-29",
+	"newest": "2026-12-06",
 	"recent": [
+		{
+			"title": "Do Not Be Afraid",
+			"date": "2026-12-06",
+			"url": "https://anchor.fm/s/115652ca8/podcast/play/130806895/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-11-6%2F8e5c7b82-9157-1577-f5e5-fd12a8c346d8.mp3",
+			"seconds": 3263,
+			"speaker": "Brad Lindsey"
+		},
+		{
+			"title": "Not Only Savior, but Lord",
+			"date": "2026-12-03",
+			"url": "https://anchor.fm/s/115652ca8/podcast/play/130601070/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-11-3%2F4a92f910-08e1-4cfe-2ec2-a75c7f63752e.mp3",
+			"seconds": 2041,
+			"speaker": "Victor Antoci"
+		},
 		{
 			"title": "Confidence in God",
 			"date": "2026-11-29",
@@ -31,23 +45,11 @@
 			"url": "https://anchor.fm/s/115652ca8/podcast/play/129064030/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-10-8%2Fe8764c8a-7040-465e-ffec-d06da9ecde97.mp3",
 			"seconds": 2847,
 			"speaker": "Brad Lindsey"
-		},
-		{
-			"title": "The Blame Game",
-			"date": "2026-11-02",
-			"url": "https://anchor.fm/s/115652ca8/podcast/play/128589288/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-10-2%2F43b79945-7559-6b1c-9254-11b3fb83324d.mp3",
-			"seconds": 3228,
-			"speaker": "Brad Lindsey"
-		},
-		{
-			"title": "The Value of a Gift",
-			"date": "2026-10-25",
-			"url": "https://anchor.fm/s/115652ca8/podcast/play/128064187/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-9-25%2Fba82e894-2558-21e2-caa0-c66ca0e1b58d.mp3",
-			"seconds": 3640,
-			"speaker": "Daniel Howard"
 		}
 	],
 	"dates": [
+		"2026-12-06",
+		"2026-12-03",
 		"2026-11-29",
 		"2026-11-22",
 		"2026-11-15",
@@ -360,6 +362,20 @@
 		"2020-03-18"
 	],
 	"episodes": [
+		{
+			"title": "Do Not Be Afraid",
+			"date": "2026-12-06",
+			"url": "https://anchor.fm/s/115652ca8/podcast/play/130806895/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-11-6%2F8e5c7b82-9157-1577-f5e5-fd12a8c346d8.mp3",
+			"seconds": 3263,
+			"speaker": "Brad Lindsey"
+		},
+		{
+			"title": "Not Only Savior, but Lord",
+			"date": "2026-12-03",
+			"url": "https://anchor.fm/s/115652ca8/podcast/play/130601070/https%3A%2F%2Fd3ctxlq1ktw2nl.cloudfront.net%2Fstaging%2F2026-11-3%2F4a92f910-08e1-4cfe-2ec2-a75c7f63752e.mp3",
+			"seconds": 2041,
+			"speaker": "Victor Antoci"
+		},
 		{
 			"title": "Confidence in God",
 			"date": "2026-11-29",
