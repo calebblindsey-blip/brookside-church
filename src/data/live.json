@@ -1,11 +1,17 @@
 {
-	"videoId": "nqirph55Bwc",
-	"title": "Do Not Be Afraid | Full Service | Pastor Brad Lindsey | Brookside Church of God",
+	"kind": "sermon",
+	"videoId": "LxJHmH5OJNg",
+	"title": "Do Not Be Afraid | Pastor Brad Lindsey | Brookside Church of God",
 	"startedAt": "2026-12-06T16:46:26Z",
 	"endedAt": "2026-12-06T18:06:27Z",
-	"seconds": 4801,
+	"seconds": 3269,
+	"service": {
+		"videoId": "nqirph55Bwc",
+		"title": "Do Not Be Afraid | Full Service | Pastor Brad Lindsey | Brookside Church of God",
+		"seconds": 4804
+	},
 	"poster": "/live-poster.webp",
 	"posterWidth": 1280,
 	"posterHeight": 720,
-	"source": "maxresdefault"
+	"source": "LxJHmH5OJNg/maxresdefault"
 }

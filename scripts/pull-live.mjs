@@ -1,6 +1,8 @@
 /**
  * Rebuilds src/data/live.json and public/live-poster.webp from the church's
- * most recent COMPLETED YouTube live stream.
+ * most recent COMPLETED YouTube live stream. The card plays that service's
+ * sermon-only cut when the stream links one (see findSermon), the full
+ * service otherwise.
  *
  * Run after a Sunday service has finished processing:  npm run live
  *
@@ -175,6 +177,7 @@ async function identifyViaApi(key) {
 	return {
 		videoId: v.id,
 		title: String(v.snippet.title).trim(),
+		description: String(v.snippet.description ?? ''),
 		// actualStartTime, NOT publishedAt. Measured 2026-08-26: r1f1KsnZdds
 		// reports publishedAt 2026-08-24T05:30Z while it actually started
 		// 2026-08-23T15:50Z (10:50 AM CST). The card prints this date, so
@@ -202,9 +205,14 @@ async function identifyViaYtdlp() {
 
 		const [wasLive, start, seconds, ...rest] = raw.split('|');
 		if (wasLive !== 'True') continue;
+		// Its own call: a description is multi-line and would break the | split.
+		const description = execFileSync('yt-dlp', [
+			'--print', 'description', '--no-warnings', '--', `https://www.youtube.com/watch?v=${id}`,
+		], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 		return {
 			videoId: id,
 			title: rest.join('|').trim(),
+			description,
 			startedAt: start && start !== 'NA' ? new Date(Number(start) * 1000).toISOString() : null,
 			endedAt: null,
 			seconds: Number(seconds) || 0,
@@ -212,6 +220,53 @@ async function identifyViaYtdlp() {
 		};
 	}
 	throw new Error(`No completed live stream in the newest ${ids.length} RSS entries`);
+}
+
+/**
+ * The sermon-only cut of this service, when there is one (Caleb's call,
+ * 2026-12-07: the card plays the sermon, and links the full service under it).
+ *
+ * Since 2026-11-01 Compass cuts the sermon out of each livestream and uploads
+ * it as its own video. Once that video is up, sermon_upload.py (Compass repo)
+ * writes the pairing into the livestream's description as
+ *
+ *     WATCH THE SERMON ONLY
+ *     https://youtu.be/<id>
+ *
+ * so the description is the record of which cut belongs to which service. Not
+ * the "Sunday Sermons" playlist and not "newest non-live upload": a Wednesday
+ * cut or a Short can sit above it, and the description names exactly one video.
+ *
+ * Returns null, and the card plays the full service as before, when the link is
+ * missing (no cut that week, or Caleb has not approved it yet) or the video it
+ * names is not public. The API key only returns public and unlisted videos, so
+ * privacyStatus is checked as well, to keep an unlisted cut off the site.
+ */
+const SERMON_LINK = /WATCH THE SERMON ONLY\s*\n\s*https?:\/\/(?:youtu\.be\/|(?:www\.)?youtube\.com\/watch\?v=)([\w-]{11})/;
+
+async function findSermon(stream, key) {
+	const id = stream.description?.match(SERMON_LINK)?.[1];
+	if (!id) return null;
+
+	if (key) {
+		const res = await fetch(`${API}/videos?part=snippet,status,contentDetails&id=${id}&key=${key}`);
+		if (!res.ok) throw new Error(`videos.list (sermon) failed: HTTP ${res.status} ${await res.text()}`);
+		const v = (await res.json()).items?.[0];
+		if (!v || v.status?.privacyStatus !== 'public') return null;
+		return {
+			videoId: v.id,
+			title: String(v.snippet.title).trim(),
+			seconds: isoDuration(v.contentDetails.duration),
+		};
+	}
+
+	const raw = execFileSync('yt-dlp', [
+		'--print', '%(availability)s|%(duration)s|%(title)s',
+		'--no-warnings', '--', `https://www.youtube.com/watch?v=${id}`,
+	], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+	const [availability, seconds, ...rest] = raw.split('|');
+	if (availability !== 'public') return null;
+	return { videoId: id, title: rest.join('|').trim(), seconds: Number(seconds) || 0 };
 }
 
 /**
@@ -270,22 +325,36 @@ const stream = key ? await identifyViaApi(key) : await identifyViaYtdlp();
 console.log(`Stream ${stream.videoId} "${stream.title}"`);
 console.log(`Started ${stream.startedAt} · ${stream.seconds}s · identified via ${stream.via}`);
 
+const sermon = await findSermon(stream, key);
+console.log(sermon
+	? `Sermon ${sermon.videoId} "${sermon.title}" · ${sermon.seconds}s · the card plays this`
+	: 'No public sermon-only video linked from the stream · the card plays the full service');
+
+/** What the card plays. The full service stays recorded either way, for the
+    link under the card and for the date, which is always the service's. */
+const play = sermon ?? stream;
+
 rmSync(WORK, { recursive: true, force: true });
 mkdirSync(WORK, { recursive: true });
 
+// The played video's thumbnail first. When it is the sermon, that is its photo
+// card; the stream's frames stay behind it as the fallback, so a sermon whose
+// thumbnail fails the gate still ships a frame of the room, not the flat panel.
+const sources = sermon ? [sermon.videoId, stream.videoId] : [stream.videoId];
+
 const candidates = [];
-for (const variant of PREFERENCE) {
-	const res = await fetch(`https://i.ytimg.com/vi/${stream.videoId}/${variant}.jpg`);
+for (const videoId of sources) for (const variant of PREFERENCE) {
+	const res = await fetch(`https://i.ytimg.com/vi/${videoId}/${variant}.jpg`);
 	if (!res.ok) {
-		console.log(`  ${variant.padEnd(14)} HTTP ${res.status}`);
+		console.log(`  ${videoId} ${variant.padEnd(14)} HTTP ${res.status}`);
 		continue;
 	}
 	const buf = Buffer.from(await res.arrayBuffer());
 	const seen = await inspect(buf);
-	writeFileSync(join(WORK, `${variant}.jpg`), buf);
-	candidates.push({ variant, buf, ...seen });
+	writeFileSync(join(WORK, `${videoId}-${variant}.jpg`), buf);
+	candidates.push({ videoId, variant, buf, ...seen });
 	console.log(
-		`  ${variant.padEnd(14)} ${String(buf.length).padStart(6)}B  ` +
+		`  ${videoId} ${variant.padEnd(14)} ${String(buf.length).padStart(6)}B  ` +
 		`bars ${String(seen.box.top).padStart(2)}/${String(seen.box.bottom).padStart(2)}  ` +
 		`mean ${seen.mean.toFixed(1).padStart(5)}  stdev ${seen.stdev.toFixed(1).padStart(5)}  ` +
 		(seen.reasons.length ? `REJECT: ${seen.reasons.join(', ')}` : 'ok'),
@@ -318,21 +387,30 @@ await sharp(pick.buf)
 const posterMeta = await sharp(OUT_POSTER).metadata();
 const bytes = statSync(OUT_POSTER).size;
 
+// The top-level videoId/title/seconds are what the card PLAYS (the sermon when
+// there is one). `service` is always the livestream: the full-service link and
+// the date come from it. `kind` tells the page which copy to print.
 writeFileSync(OUT_JSON, `${JSON.stringify({
-	videoId: stream.videoId,
-	title: stream.title,
+	kind: sermon ? 'sermon' : 'service',
+	videoId: play.videoId,
+	title: play.title,
 	startedAt: stream.startedAt,
 	endedAt: stream.endedAt,
-	seconds: stream.seconds,
+	seconds: play.seconds,
+	service: {
+		videoId: stream.videoId,
+		title: stream.title,
+		seconds: stream.seconds,
+	},
 	poster: '/live-poster.webp',
 	posterWidth: posterMeta.width,
 	posterHeight: posterMeta.height,
-	source: pick.variant,
+	source: `${pick.videoId}/${pick.variant}`,
 }, null, '\t')}\n`);
 
 // Every candidate stays in .live-frames/ (gitignored). The pick is automatic
 // and nobody signs it off before it ships, so the losers on disk are the only
 // way a bad poster is ever explicable afterwards.
-console.log(`\nPicked ${pick.variant}, cropped ${pick.box.top}/${pick.box.bottom} of letterbox.`);
+console.log(`\nPicked ${pick.videoId} ${pick.variant}, cropped ${pick.box.top}/${pick.box.bottom} of letterbox.`);
 console.log(`Wrote ${OUT_POSTER} ${posterMeta.width}x${posterMeta.height}, ${(bytes / 1024).toFixed(1)} KB.`);
 console.log(`All ${candidates.length} candidates kept in ${WORK}.`);

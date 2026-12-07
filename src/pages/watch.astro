@@ -117,6 +117,18 @@ const inChicago = new Intl.DateTimeFormat('en-US', {
 	month: 'long', day: 'numeric', timeZone: 'America/Chicago',
 });
 const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) : null;
+
+/*
+	The card plays the sermon-only cut when the service has one (Caleb's call,
+	2026-12-07), and the full service sits one link below it. live.json says
+	which it got: `kind` is 'sermon' or 'service', and `service` is always the
+	livestream. A week with no public cut builds exactly the old card.
+*/
+const isSermon = live.kind === 'sermon';
+const what = isSermon ? 'sermon' : 'service';
+const fullServiceUrl = isSermon && live.service?.videoId
+	? `https://www.youtube.com/watch?v=${live.service.videoId}`
+	: null;
 ---
 
 <SiteLayout
@@ -150,9 +162,10 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 
 	{/*
 		Two different things side by side, on purpose: the left column is the
-		newest podcast EPISODE from the feed, the right is the newest full SERVICE
-		from the channel. The channel carries both, so in a given week they can
-		legitimately name different things.
+		newest podcast EPISODE from the feed, the right is the newest SERVICE from
+		the channel, played as its sermon-only cut when it has one. They come from
+		different sources, so in a given week they can legitimately name different
+		things.
 	*/}
 	<section class="inner-section live-section" id="live" aria-labelledby="latest-heading">
 		<div class="feature__lead">
@@ -199,7 +212,7 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 					type="button"
 					data-play
 					data-video={live.videoId}
-					aria-label={streamDate ? `Watch the service from ${streamDate}` : 'Watch the service'}
+					aria-label={streamDate ? `Watch the ${what} from ${streamDate}` : `Watch the ${what}`}
 				>
 					{live.poster && (
 						<img
@@ -214,12 +227,21 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 					)}
 					<span class="screen-play" aria-hidden="true"><span>▶</span></span>
 					<span class="screen__state" aria-live="polite" data-state>
-						{streamDate ? `Most recent service · ${streamDate}` : 'Live Sundays, 10:45 AM'}
+						{streamDate ? `Most recent ${what} · ${streamDate}` : 'Live Sundays, 10:45 AM'}
 					</span>
-					<span class="screen__cue" data-cue-text>Watch the service</span>
-					<span class="screen__note" data-note>Live on Sunday morning. The rest of the week, the most recent one.</span>
+					<span class="screen__cue" data-cue-text>Watch the {what}</span>
+					<span class="screen__note" data-note>Live on Sunday morning. The rest of the week, the most recent {what}.</span>
 				</button>
 			</div>
+			{/*
+				Hidden while a broadcast is on the air (see paintLive): it names last
+				Sunday's service, and the card above is already playing this one.
+			*/}
+			{fullServiceUrl && (
+				<p class="live-full" data-full-service>
+					The full Sunday service can be found <a href={fullServiceUrl} target="_blank" rel="noopener">on YouTube <span class="arrow" aria-hidden="true">↗</span></a>
+				</p>
+			)}
 			<figcaption class="live-note">Nothing loads from YouTube until you press play. <a class="feature__past" href={YOUTUBE} target="_blank" rel="noopener">Every service on YouTube</a>.</figcaption>
 		</figure>
 	</section>
@@ -378,6 +400,11 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 	.screen__cue { font-size: clamp(1.15rem, 2.2vw, 1.7rem); font-weight: 550; letter-spacing: -.02em; line-height: 1.15; }
 	.screen__note { font-size: .9rem; color: #dbe9f3; }
 	@keyframes screen-pulse { 50% { opacity: .35; } }
+	/* Sits between the player and the caption, so it reads as part of the video
+	   rather than as small print: full weight, the caption's color for the copy. */
+	.live-full { margin: 22px 0 0; color: #34495a; font-size: 1rem; }
+	.live-full a { color: var(--water); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+	.live-full + .live-note { margin-top: 10px; }
 	.feature__past { color: var(--water); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 
 	/* ---------- archive ---------- */
@@ -915,6 +942,7 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 	const stateEl = screen?.querySelector<HTMLElement>('[data-state]');
 	const cueEl = screen?.querySelector<HTMLElement>('[data-cue-text]');
 	const noteEl = screen?.querySelector<HTMLElement>('[data-note]');
+	const fullEl = document.querySelector<HTMLElement>('[data-full-service]');
 
 	// The offline copy, captured before anything overwrites it, so going off air
 	// while somebody has the tab open restores exactly what was rendered rather
@@ -936,11 +964,13 @@ const streamDate = live.startedAt ? inChicago.format(new Date(live.startedAt)) :
 			cueEl.textContent = offline.cue;
 			noteEl.textContent = offline.note;
 			screen.setAttribute('aria-label', offline.label);
+			if (fullEl) fullEl.hidden = false;
 			target = screen.dataset.video ? videoUrl(screen.dataset.video) : playlistUrl;
 			return;
 		}
 
 		screen.setAttribute('data-live', '');
+		if (fullEl) fullEl.hidden = true;
 		// Rebuilt rather than set with innerHTML: the dot is an element, and this
 		// text comes from an API response.
 		stateEl.replaceChildren(
